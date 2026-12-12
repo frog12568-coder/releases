@@ -1,39 +1,48 @@
-name: Build JSON
-
+name: Build APKs
 on:
+  workflow_dispatch:
   push:
-    branches:
-      - main
-  schedule:
-    # * is a special character in YAML so you have to quote this string
-    - cron:  '0 * * * *'
-
 jobs:
-  build:
-
+  build-host:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.12'
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install PyGithub
-    - name: Run script and commit changes
-      run: |
-        python release.py
-        echo "Setting up git credentials..."
-        git remote set-url origin https://x-access-token:"$GITHUB_TOKEN"@github.com/"$GITHUB_REPOSITORY".git
-        git config --global user.email "actions@github.com"
-        git config --global user.name "actions"
-        echo "Git credentials configured."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build Host
+        run: |
+          unzip -q AppBlockerHost.zip
+          if [ -f google-services-host.json ]; then cp google-services-host.json AppBlockerHost/app/google-services.json; fi
+          cd AppBlockerHost
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppBlockerHost-apk
+          path: AppBlockerHost/app/build/outputs/apk/debug/app-debug.apk
 
-        git checkout main
-        git add .
-        git commit -m "Automatic update of data" && git push --set-upstream origin main || true
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  build-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build Admin
+        run: |
+          unzip -q AppBlockerAdmin.zip
+          if [ -f google-services-admin.json ]; then cp google-services-admin.json AppBlockerAdmin/app/google-services.json; fi
+          cd AppBlockerAdmin
+          gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppBlockerAdmin-apk
+          path: AppBlockerAdmin/app/build/outputs/apk/debug/app-debug.apk
